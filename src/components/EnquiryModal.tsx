@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Send, CheckCircle2, MessageSquare, Phone, Store } from "lucide-react";
+import { X, Send, CheckCircle2, MessageSquare, Phone, Loader2, AlertCircle } from "lucide-react";
 import { Product } from "@/data/products";
 import { STORE_INFO } from "@/data/storeInfo";
 
@@ -14,13 +14,18 @@ interface EnquiryModalProps {
 export default function EnquiryModal({ product, isOpen, onClose }: EnquiryModalProps) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   React.useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
+      setError("");
     } else {
       document.body.style.overflow = "";
     }
@@ -31,16 +36,73 @@ export default function EnquiryModal({ product, isOpen, onClose }: EnquiryModalP
 
   if (!isOpen || !product) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const resetAndClose = () => {
+    setSubmitted(false);
+    setSubmittedEmail("");
+    setError("");
+    setName("");
+    setPhone("");
+    setEmail("");
+    setQuantity("1");
+    setMessage("");
+    onClose();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
+    setError("");
+    setIsSubmitting(true);
+
+    const qtyText = quantity.trim();
+    const noteText = message.trim();
+    const combinedMessage = [
+      qtyText ? `Estimated Qty: ${qtyText}` : "",
+      noteText,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    try {
+      const response = await fetch("/api/enquiry", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          enquiryType: product.category,
+          message: combinedMessage,
+          product: product.name,
+          source: "Product Modal",
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        setError(
+          data.error ||
+            "Could not send your enquiry right now. Please try again or reach us via WhatsApp or phone."
+        );
+        return;
+      }
+
+      setSubmittedEmail(email.trim());
+      setSubmitted(true);
       setName("");
       setPhone("");
+      setEmail("");
+      setQuantity("1");
       setMessage("");
-      onClose();
-    }, 2500);
+    } catch {
+      setError(
+        "Network error while sending your enquiry. Please check your connection or contact us directly."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const whatsappMessage = encodeURIComponent(
@@ -68,7 +130,7 @@ export default function EnquiryModal({ product, isOpen, onClose }: EnquiryModalP
             </h3>
           </div>
           <button
-            onClick={onClose}
+            onClick={resetAndClose}
             className="p-1.5 rounded-full text-sage-200 hover:text-white hover:bg-olive-700 transition-colors shrink-0"
             aria-label="Close modal"
           >
@@ -86,12 +148,29 @@ export default function EnquiryModal({ product, isOpen, onClose }: EnquiryModalP
               <h4 className="text-lg font-bold text-olive-800">
                 Enquiry Sent Successfully!
               </h4>
-              <p className="text-xs text-charcoal-800 max-w-sm mx-auto">
-                Thank you for contacting <strong>Mitra Papers</strong>. Our store team in Gora Bazar will respond shortly.
+              <p className="text-xs text-charcoal-800 max-w-sm mx-auto leading-relaxed">
+                Thank you for contacting <strong>Mitra Papers</strong> regarding <strong>{product.name}</strong>. We have sent a confirmation email to <strong>{submittedEmail}</strong> and our store team will contact you today.
               </p>
+              <button
+                type="button"
+                onClick={resetAndClose}
+                className="mt-2 inline-flex items-center justify-center px-5 py-2 text-xs font-semibold text-olive-800 bg-sage-100 hover:bg-sage-200 border border-sage-300 rounded-xl transition-colors"
+              >
+                Close
+              </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 p-3 text-xs text-red-900 bg-red-50 border border-red-200 rounded-xl"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
+
               <div className="p-3 bg-sage-100/70 rounded-xl border border-sage-200 text-xs flex justify-between items-center gap-2">
                 <div>
                   <span className="text-sage-600 block text-[10px] uppercase font-semibold">Category</span>
@@ -103,21 +182,21 @@ export default function EnquiryModal({ product, isOpen, onClose }: EnquiryModalP
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-charcoal-800 mb-1">
-                  Your Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Rahul Sharma"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm bg-white border border-sage-300 rounded-xl focus:ring-2 focus:ring-olive-800 focus:border-transparent outline-none shadow-sm"
-                />
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-charcoal-800 mb-1">
+                    Your Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Rahul Sharma"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm bg-white border border-sage-300 rounded-xl focus:ring-2 focus:ring-olive-800 focus:border-transparent outline-none shadow-sm"
+                  />
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-charcoal-800 mb-1">
                     Phone / Mobile Number *
@@ -128,6 +207,22 @@ export default function EnquiryModal({ product, isOpen, onClose }: EnquiryModalP
                     placeholder="+91 9477242453"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
+                    className="w-full px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm bg-white border border-sage-300 rounded-xl focus:ring-2 focus:ring-olive-800 focus:border-transparent outline-none shadow-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-charcoal-800 mb-1">
+                    Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="name@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     className="w-full px-3.5 py-2 sm:py-2.5 text-xs sm:text-sm bg-white border border-sage-300 rounded-xl focus:ring-2 focus:ring-olive-800 focus:border-transparent outline-none shadow-sm"
                   />
                 </div>
@@ -147,7 +242,7 @@ export default function EnquiryModal({ product, isOpen, onClose }: EnquiryModalP
 
               <div>
                 <label className="block text-xs font-semibold text-charcoal-800 mb-1">
-                  Enquiry Message / Special Specs
+                  Enquiry Message / Extra Note
                 </label>
                 <textarea
                   rows={2}
@@ -161,10 +256,20 @@ export default function EnquiryModal({ product, isOpen, onClose }: EnquiryModalP
               <div className="pt-2 flex flex-col sm:flex-row items-center gap-2">
                 <button
                   type="submit"
-                  className="w-full py-2.5 sm:py-3 px-3 bg-olive-800 hover:bg-olive-900 text-white font-semibold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-1.5"
+                  disabled={isSubmitting}
+                  className="w-full py-2.5 sm:py-3 px-3 bg-olive-800 hover:bg-olive-900 disabled:bg-olive-700 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5 text-gold-400" />
-                  <span>Submit Enquiry</span>
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 text-gold-400 animate-spin" />
+                      <span>Sending...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-3.5 h-3.5 text-gold-400" />
+                      <span>Submit Enquiry</span>
+                    </>
+                  )}
                 </button>
 
                 <a

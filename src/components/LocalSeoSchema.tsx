@@ -28,8 +28,8 @@ export default function LocalSeoSchema() {
         },
         "geo": {
           "@type": "GeoCoordinates",
-          "latitude": 22.6241695,
-          "longitude": 88.4069814
+          "latitude": STORE_INFO.coordinates.lat,
+          "longitude": STORE_INFO.coordinates.lng
         },
         "hasMap": STORE_INFO.googleMapsUrl,
         "sameAs": [

@@ -11,27 +11,76 @@ import {
   MessageSquare,
   Building2,
   ExternalLink,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { STORE_INFO } from "@/data/storeInfo";
+import { CATEGORIES } from "@/data/categories";
+
+const ENQUIRY_TYPES = [
+  "General Product Enquiry",
+  ...CATEGORIES.map((category) => category.name),
+  "Bulk / Wholesale Order",
+  "Custom Rubber Stamps & Printing",
+  "Other",
+];
 
 export default function ContactPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [enquiryType, setEnquiryType] = useState("General Product Enquiry");
+  const [enquiryType, setEnquiryType] = useState(ENQUIRY_TYPES[0]);
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
+    setError("");
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch("/api/enquiry", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          enquiryType,
+          message: message.trim(),
+          source: "Contact Page",
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        setError(
+          data.error ||
+            "Could not send your enquiry right now. Please try again or call/WhatsApp our store."
+        );
+        return;
+      }
+
+      setSubmittedEmail(email.trim());
+      setSubmitted(true);
       setName("");
       setPhone("");
       setEmail("");
+      setEnquiryType(ENQUIRY_TYPES[0]);
       setMessage("");
-    }, 4000);
+    } catch {
+      setError(
+        "Network error while sending your enquiry. Please check your connection or contact us directly."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const whatsappMessage = encodeURIComponent(
@@ -182,13 +231,29 @@ export default function ContactPage() {
                     <CheckCircle2 className="w-10 h-10 text-olive-800" />
                   </div>
                   <h4 className="text-xl font-bold text-olive-900">Enquiry Submitted!</h4>
-                  <p className="text-xs text-charcoal-800 max-w-md mx-auto">
-                    Thank you for reaching out to <strong>Mitra Papers</strong>. We have received your message and will respond promptly.
+                  <p className="text-xs text-charcoal-800 max-w-md mx-auto leading-relaxed">
+                    Thank you for reaching out to <strong>Mitra Papers</strong>. We have received your enquiry and sent a confirmation email to <strong>{submittedEmail}</strong>. Our store team will contact you today.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setSubmitted(false)}
+                    className="inline-flex items-center justify-center px-5 py-2.5 text-xs font-semibold text-olive-800 bg-sage-100 hover:bg-sage-200 border border-sage-300 rounded-xl transition-colors"
+                  >
+                    Send Another Enquiry
+                  </button>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  
+                  {error && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2.5 p-3.5 text-xs text-red-900 bg-red-50 border border-red-200 rounded-xl"
+                    >
+                      <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-charcoal-800 mb-1">
@@ -222,10 +287,11 @@ export default function ContactPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-charcoal-800 mb-1">
-                        Email Address (Optional)
+                        Email Address *
                       </label>
                       <input
                         type="email"
+                        required
                         placeholder="name@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
@@ -242,11 +308,11 @@ export default function ContactPage() {
                         onChange={(e) => setEnquiryType(e.target.value)}
                         className="w-full px-3.5 py-2.5 text-sm bg-ivory-50 border border-sage-300 rounded-xl focus:ring-2 focus:ring-olive-800 outline-none"
                       >
-                        <option value="General Product Enquiry">General Product Enquiry</option>
-                        <option value="A4 Paper / Ream Bulk Pricing">A4 Paper / Ream Bulk Pricing</option>
-                        <option value="School & Register Orders">School & Register Orders</option>
-                        <option value="Art & Painting Supplies">Art & Painting Supplies</option>
-                        <option value="Custom Rubber Stamps / Office Files">Custom Rubber Stamps / Office Files</option>
+                        {ENQUIRY_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -267,10 +333,20 @@ export default function ContactPage() {
 
                   <button
                     type="submit"
-                    className="w-full py-3.5 px-6 bg-olive-800 hover:bg-olive-900 text-white font-semibold text-sm rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
+                    disabled={isSubmitting}
+                    className="w-full py-3.5 px-6 bg-olive-800 hover:bg-olive-900 disabled:bg-olive-700 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
                   >
-                    <Send className="w-4 h-4 text-gold-400" />
-                    <span>Send Enquiry</span>
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 text-gold-400 animate-spin" />
+                        <span>Sending Enquiry...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4 text-gold-400" />
+                        <span>Send Enquiry</span>
+                      </>
+                    )}
                   </button>
 
                   <p className="text-[11px] text-center text-sage-600">
@@ -309,9 +385,10 @@ export default function ContactPage() {
           <div className="relative w-full rounded-2xl overflow-hidden border border-sage-200 shadow-inner bg-ivory-100 min-h-[300px] sm:min-h-[380px] flex flex-col justify-end p-3 sm:p-6">
             <iframe
               title="Mitra Papers Store Location Map"
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(STORE_INFO.address.fullAddress)}&t=&z=16&ie=UTF8&iwloc=&output=embed`}
+              src={STORE_INFO.googleMapsEmbedUrl}
               className="w-full h-full absolute inset-0 border-0"
               loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
               allowFullScreen
             />
             

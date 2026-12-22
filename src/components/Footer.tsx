@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { MapPin, Phone, Mail, Clock, ArrowRight, ShieldCheck, Heart } from "lucide-react";
+import { MapPin, Phone, Mail, Clock, ArrowRight, ArrowUpRight, ShieldCheck } from "lucide-react";
 import { STORE_INFO } from "@/data/storeInfo";
 import { CATEGORIES } from "@/data/categories";
 
@@ -208,10 +208,26 @@ export default function Footer() {
 
         </div>
 
-        {/* Bottom copyright & legal */}
-        <div className="pt-8 flex flex-col md:flex-row justify-between items-center text-xs text-sage-400 gap-4">
-          <p>© {new Date().getFullYear()} Mitra Papers. All Rights Reserved.</p>
-          <div className="flex items-center space-x-6">
+        {/* Bottom copyright, developer credit & legal */}
+        <div className="pt-8 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-4 text-xs text-sage-400">
+          <p className="text-center md:text-left justify-self-center md:justify-self-start">
+            © {new Date().getFullYear()} Mitra Papers. All Rights Reserved.
+          </p>
+
+          <a
+            href="https://flexerlabs.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gold-500/10 hover:bg-gold-500/20 border border-gold-500/40 hover:border-gold-400 text-xs sm:text-[13px] text-sage-100 shadow-sm transition-all duration-200 justify-self-center"
+          >
+            <span>Created by</span>
+            <span className="font-bold text-gold-400 group-hover:text-gold-300 tracking-wide">
+              Flexer Labs
+            </span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-gold-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+          </a>
+
+          <div className="flex items-center space-x-6 justify-self-center md:justify-self-end">
             <Link href="/privacy" className="hover:text-sage-200 transition-colors">
               Privacy Policy
             </Link>
@@ -219,10 +235,6 @@ export default function Footer() {
               Terms & Conditions
             </Link>
           </div>
-          <p className="flex items-center gap-1 text-sage-300">
-            <span>Stationery With Trust</span>
-            <Heart className="w-3 h-3 text-gold-500 fill-gold-500" />
-          </p>
         </div>
       </div>
     </footer>
