@@ -12,10 +12,13 @@ interface EnquiryPayload {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const cleanEnv = (value?: string) =>
+  (value || "").trim().replace(/^["']|["']$/g, "").trim();
+
 export async function POST(request: Request) {
   try {
-    const webhookUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
-    const webhookSecret = process.env.GOOGLE_SHEET_SECRET || "";
+    const webhookUrl = cleanEnv(process.env.GOOGLE_SHEET_WEBHOOK_URL);
+    const webhookSecret = cleanEnv(process.env.GOOGLE_SHEET_SECRET);
 
     if (!webhookUrl) {
       return NextResponse.json(
@@ -96,11 +99,16 @@ export async function POST(request: Request) {
 
     if (!response.ok || (result && result.ok === false)) {
       console.error("Google Sheets webhook error:", response.status, rawText.slice(0, 300));
+      const errorCode =
+        result?.error === "Unauthorized"
+          ? "SECRET_MISMATCH"
+          : !response.ok
+          ? `HTTP_${response.status}`
+          : "SHEET_ERROR";
       return NextResponse.json(
         {
           ok: false,
-          error:
-            "Could not submit your enquiry right now. Please try again or reach us via phone or WhatsApp.",
+          error: `Could not submit your enquiry right now (${errorCode}). Please try again or reach us via phone or WhatsApp.`,
         },
         { status: 502 }
       );
